@@ -1,0 +1,46 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: checklist-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: ["redis-server", "--save", "60", "1"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    container_name: checklist-backend
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      # Connection string: el backend conoce a Redis a través de esta variable
+      REDIS_URL: redis://redis:6379
+      PORT: 4000
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # El frontend conoce al backend a través de esta variable (build-time, Vite)
+        VITE_BACKEND_URL: http://localhost:4000
+    container_name: checklist-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  redis-data:
